@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>El Penjat de la Granja</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background:
+              radial-gradient(circle at 10% 10%, rgba(255,255,255,.05) 1px, transparent 1px),
+              radial-gradient(circle at 80% 90%, rgba(255,255,255,.05) 1px, transparent 1px),
+              radial-gradient(circle at 50% 50%, rgba(255,255,255,.03) 1px, transparent 1px),
+              linear-gradient(180deg, #083344 0%, #065f46 100%);
+            color: #f0f8ff;
+            background-size: 30px 30px, 30px 30px, 30px 30px, cover;
+            min-height: 100vh;
+        }
+        .key-btn { transition: all .2s ease-in-out; }
+        .key-btn:hover:not(:disabled) { transform: scale(1.1); background-color: #f59e0b; }
+        .key-btn:disabled { opacity: .5; cursor: not-allowed; }
+        .letter-placeholder { border-bottom: 3px solid #f0f8ff; min-width: 20px; }
+        @media (min-width: 640px){ .letter-placeholder{ min-width: 40px; } }
+        .modal-content { white-space: pre-wrap; }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div id="game-container" class="w-full max-w-4xl text-center">
+        <h1 class="text-4xl sm:text-5xl font-bold mb-2 text-amber-300">El Penjat de la Granja</h1>
+        <p class="text-lg mb-6 text-emerald-100">Endevina el nom de l'animal de granja!</p>
+
+        <!-- Dibuix del penjat -->
+        <div class="mb-6 flex justify-center">
+            <svg id="hangman-svg" class="w-48 h-56 sm:w-64 sm:h-72" viewBox="0 0 200 250">
+                <line x1="20" y1="230" x2="180" y2="230" stroke="white" stroke-width="4" />
+                <line x1="60" y1="230" x2="60" y2="20" stroke="white" stroke-width="4" />
+                <line x1="60" y1="20" x2="140" y2="20" stroke="white" stroke-width="4" />
+                <line x1="140" y1="20" x2="140" y2="50" stroke="white" stroke-width="4" />
+                <circle id="head" cx="140" cy="70" r="20" stroke="#f59e0b" stroke-width="4" fill="none" class="hidden" />
+                <line id="body" x1="140" y1="90" x2="140" y2="150" stroke="#f59e0b" stroke-width="4" class="hidden" />
+                <line id="left-arm" x1="140" y1="110" x2="110" y2="130" stroke="#f59e0b" stroke-width="4" class="hidden" />
+                <line id="right-arm" x1="140" y1="110" x2="170" y2="130" stroke="#f59e0b" stroke-width="4" class="hidden" />
+                <line id="left-leg" x1="140" y1="150" x2="110" y2="180" stroke="#f59e0b" stroke-width="4" class="hidden" />
+                <line id="right-leg" x1="140" y1="150" x2="170" y2="180" stroke="#f59e0b" stroke-width="4" class="hidden" />
+            </svg>
+        </div>
+
+        <!-- Paraula -->
+        <div id="word-display" class="flex justify-center items-center gap-2 sm:gap-4 mb-8 text-3xl sm:text-5xl font-bold tracking-widest"></div>
+
+        <!-- Pista -->
+        <div id="hint-container" class="h-12 text-center text-amber-300 mb-4 px-4 text-lg"></div>
+
+        <!-- Teclat -->
+        <div id="keyboard" class="flex flex-wrap justify-center gap-2 max-w-xl mx-auto mb-8"></div>
+
+        <!-- Missatges i botons -->
+        <div id="message-area" class="h-24 sm:h-16"></div>
+        <div id="end-game-buttons" class="flex flex-wrap justify-center items-center gap-4">
+            <button id="hint-btn" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg text-lg transition-transform hover:scale-105">
+                ✨ Demana una pista
+            </button>
+            <button id="play-again-btn" class="hidden bg-yellow-400 hover:bg-yellow-500 text-gray-900 font-bold py-3 px-6 rounded-lg text-xl transition-transform hover:scale-105">
+                Tornar a Jugar
+            </button>
+            <button id="learn-more-btn" class="hidden bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 px-6 rounded-lg text-xl transition-transform hover:scale-105">
+                ✨ Aprèn-ne més
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal curiositats -->
+    <div id="facts-modal" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 z-50">
+        <div class="bg-slate-800 text-white border border-slate-600 rounded-lg shadow-2xl p-6 max-w-2xl w-full max-h-[80vh] overflow-y-auto relative">
+            <button id="close-modal-btn" class="absolute top-2 right-4 text-3xl font-bold text-gray-400 hover:text-white">&times;</button>
+            <h2 id="modal-title" class="text-2xl font-bold mb-4 text-center text-sky-400"></h2>
+            <div id="modal-content" class="text-left modal-content"></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Paraules d'animals de granja
+            const wordsWithAccents = [
+                'VACA','PORC','CAVALL','GALLINA','POLLASTRE','OVELLA','CABRA',
+                'ÀNEC','OCA','GOS','GAT','CONILL','RUC','INDIOT','GALL'
+            ];
+
+            // Elements DOM
+            const hangmanParts = [
+                document.getElementById('head'), document.getElementById('body'),
+                document.getElementById('left-arm'), document.getElementById('right-arm'),
+                document.getElementById('left-leg'), document.getElementById('right-leg')
+            ];
+            const wordDisplay = document.getElementById('word-display');
+            const keyboardContainer = document.getElementById('keyboard');
+            const messageArea = document.getElementById('message-area');
+            const playAgainBtn = document.getElementById('play-again-btn');
+            const hintBtn = document.getElementById('hint-btn');
+            const hintContainer = document.getElementById('hint-container');
+            const learnMoreBtn = document.getElementById('learn-more-btn');
+            const factsModal = document.getElementById('facts-modal');
+            const closeModalBtn = document.getElementById('close-modal-btn');
+            const modalTitle = document.getElementById('modal-title');
+            const modalContent = document.getElementById('modal-content');
+
+            // Estat del joc
+            let selectedWord = '';
+            let normalizedWord = '';
+            let guessedLetters = new Set();
+            let wrongGuesses = 0;
+            const maxWrongGuesses = hangmanParts.length;
+
+            // Curiositats locals
+            const funFactsData = {
+                'VACA': '• Les vaques poden reconèixer cares i recordar-les durant molt de temps.\n• Fan “muuu” amb diferents tons per comunicar-se amb el ramat.\n• Tenen amics preferits i es relaxen quan hi són a prop.',
+                'PORC': '• Els porcs són molt intel·ligents: poden aprendre trucs com els gossos.\n• Els agrada banyar-se en fang per refrescar-se i protegir-se del sol.\n• Tenen un olfacte extraordinari (excel·lents buscant tòfones!).',
+                'CAVALL': '• Dormen drets gràcies a un sistema de lligaments que “bloqueja” les potes.\n• Poden girar les orelles 180° per captar sons.\n• Recorden rutes i persones durant anys.',
+                'GALLINA': '• Les gallines poden reconèixer més de 100 cares (incloent humans!).\n• Es comuniquen amb més de 20 sons diferents.\n• Posen ous amb closques de diferents tons segons la raça.',
+                'POLLASTRE': '• És el nom comú per a la gallina/gall jove.\n• Els pollets es comuniquen amb la mare des de dins l’ou.\n• Piquen el terra per trobar-hi menjar i “xerrar” amb el grup.',
+                'OVELLA': '• Recorden cares d’altres ovelles i humans durant anys.\n• El seu bel (bee) és diferent segons l’individu.\n• La llana creix contínuament i cal esquilar-les regularment.',
+                'CABRA': '• Són grans escaladores, fins i tot a llocs molt inclinats.\n• Pupiles rectangulars per veure-hi gairebé 320°.\n• Curioses i valentes: els encanta explorar.',
+                'ÀNEC': '• Els ànecs són impermeables gràcies a l’oli que s’estenen a les plomes.\n• Neden en formarions i poden volar llargues distàncies.\n• “Quac” canvia de so segons l’espècie i la situació.',
+                'OCA': '• Fan guàrdia per alertar el ramat (excel·lents sentinelles!).\n• Fidelitat al grup i a la parella.\n• Records de camins de migració durant anys.',
+                'GOS': '• Company de granja per excel·lència: guarda, guia i acompanya.\n• Olfacte milers de vegades més fi que el nostre.\n• Entén molts gestos i paraules humanes.',
+                'GAT': '• Caçador de rosegadors, manté la granja a ratlla.\n• Bigotis super-sensibles per orientar-se.\n• Dorm moltes hores però és molt actiu al capvespre.',
+                'CONILL': '• Dents que creixen tota la vida (necessiten roer!).\n• Fan tocs amb les potes per avisar de perill.\n• Orelles llargues per refrigerar-se i escoltar bé.',
+                'RUC': '• Crit característic (bram) que es pot sentir molt lluny.\n• Molt forts i resistents; temperament calmat.\n• Recorden camins i llocs amb gran precisió.',
+                'INDIOT': '• Plomes que canvien de brillo a la llum.\n• El “galindar” del coll s’infla quan s’exciten.\n• Són curiosos i segueixen el líder del grup.',
+                'GALL': '• El “qui-qui-ri-qui” marca territori i horaris del corral.\n• Cresta i barballera ajuden a regular la temperatura.\n• Protegeix el grup i alerta de perills.'
+            };
+
+            // Gemini API (pistes)
+            const callGeminiAPI = async (prompt, maxRetries = 3) => {
+                const apiKey = ""; // Opcional
+                if (!apiKey) {
+                    await new Promise(r => setTimeout(r, 800));
+                    return `Pista de mostra sobre ${selectedWord} 🐾 (afegeix la clau de Gemini per pistes reals).`;
+                }
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                const payload = { contents: [{ parts: [{ text: prompt }] }] };
+                for (let attempt = 0; attempt < maxRetries; attempt++) {
+                    try {
+                        const res = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        const data = await res.json();
+                        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                        if (text) return text;
+                        throw new Error('Resposta invàlida');
+                    } catch (e) {
+                        if (attempt < maxRetries - 1) {
+                            const delay = Math.pow(2, attempt) * 1000;
+                            await new Promise(r => setTimeout(r, delay));
+                        } else {
+                            return "No puc contactar amb el meu graner de pistes ara mateix. Torna-ho a provar.";
+                        }
+                    }
+                }
+            };
+
+            const getHint = async () => {
+                hintBtn.disabled = true;
+                hintBtn.textContent = 'Pensant...';
+                hintContainer.textContent = '';
+                const prompt = `Dona'm una pista en una sola frase per endevinar l'animal de granja "${selectedWord}" en català. Ha de ser curiosa i apta per a infants, sense dir el nom de l'animal.`;
+                const hint = await callGeminiAPI(prompt);
+                hintContainer.textContent = hint;
+                hintBtn.textContent = 'Pista rebuda!';
+                hintBtn.classList.add("bg-gray-500", "hover:bg-gray-500");
+            };
+
+            const getFunFacts = () => {
+                showModal();
+                const niceName = selectedWord.charAt(0) + selectedWord.slice(1).toLowerCase();
+                modalTitle.textContent = `Curiositats sobre ${niceName}`;
+                const facts = funFactsData[selectedWord] || "No he trobat curiositats per a aquest animal.";
+                modalContent.textContent = facts;
+            };
+
+            const showModal = () => factsModal.classList.remove('hidden');
+            const hideModal = () => factsModal.classList.add('hidden');
+
+            // Lògica joc
+            const normalizeString = (str) => str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+            const startGame = () => {
+                guessedLetters.clear();
+                wrongGuesses = 0;
+                selectedWord = wordsWithAccents[Math.floor(Math.random() * wordsWithAccents.length)];
+                normalizedWord = normalizeString(selectedWord);
+
+                messageArea.innerHTML = '';
+                playAgainBtn.classList.add('hidden');
+                learnMoreBtn.classList.add('hidden');
+                hintBtn.classList.remove('hidden');
+                hintContainer.textContent = '';
+                hintBtn.disabled = false;
+                hintBtn.textContent = '✨ Demana una pista';
+                hintBtn.classList.remove("bg-gray-500", "hover:bg-gray-500");
+
+                updateWordDisplay();
+                createKeyboard();
+                hangmanParts.forEach(p => p.classList.add('hidden'));
+            };
+
+            const updateWordDisplay = () => {
+                wordDisplay.innerHTML = selectedWord.split('').map(letter => {
+                    if (letter === ' ') return `<span class="h-12 w-6 sm:h-16 sm:w-8"></span>`;
+                    const show = guessedLetters.has(normalizeString(letter));
+                    return `<span class="letter-placeholder flex items-center justify-center h-12 w-10 sm:h-16 sm:w-12">${show ? letter : ''}</span>`;
+                }).join('');
+                checkWinCondition();
+            };
+
+            const createKeyboard = () => {
+                keyboardContainer.innerHTML = '';
+                'ABCÇDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(letter => {
+                    const btn = document.createElement('button');
+                    btn.textContent = letter;
+                    btn.classList.add('key-btn','bg-blue-600','hover:bg-blue-500','text-white','font-bold','py-2','px-3','sm:py-3','sm:px-4','rounded-lg','text-lg');
+                    btn.onclick = () => handleGuess(letter);
+                    keyboardContainer.appendChild(btn);
+                });
+            };
+
+            const handleGuess = (letter) => {
+                const button = Array.from(keyboardContainer.children).find(b => b.textContent === letter);
+                if (!button || button.disabled) return;
+                button.disabled = true;
+                guessedLetters.add(letter);
+
+                if (normalizedWord.includes(letter)) {
+                    button.classList.replace('bg-blue-600', 'bg-green-600');
+                    updateWordDisplay();
+                } else {
+                    button.classList.replace('bg-blue-600', 'bg-red-600');
+                    wrongGuesses++;
+                    updateHangmanDrawing();
+                    checkLossCondition();
+                }
+            };
+
+            const updateHangmanDrawing = () => {
+                if (wrongGuesses > 0) hangmanParts[wrongGuesses - 1].classList.remove('hidden');
+            };
+
+            const checkWinCondition = () => {
+                const allGuessed = normalizedWord.split('').every(ch => ch === ' ' || guessedLetters.has(ch));
+                if (allGuessed) endGame(true);
+            };
+
+            const checkLossCondition = () => {
+                if (wrongGuesses >= maxWrongGuesses) endGame(false);
+            };
+
+            const endGame = (isWin) => {
+                Array.from(keyboardContainer.children).forEach(btn => btn.disabled = true);
+                hintBtn.classList.add('hidden');
+                if (isWin) {
+                    messageArea.innerHTML = `<h2 class="text-3xl font-bold text-green-400">Has guanyat! Enhorabona!</h2>`;
+                } else {
+                    messageArea.innerHTML = `<h2 class="text-3xl font-bold text-red-300">Has perdut!</h2><p class="text-xl mt-2">L'animal era: <strong>${selectedWord}</strong></p>`;
+                }
+                playAgainBtn.classList.remove('hidden');
+                learnMoreBtn.classList.remove('hidden');
+            };
+
+            playAgainBtn.addEventListener('click', startGame);
+            hintBtn.addEventListener('click', getHint);
+            learnMoreBtn.addEventListener('click', getFunFacts);
+            closeModalBtn.addEventListener('click', hideModal);
+            factsModal.addEventListener('click', (e) => { if (e.target === factsModal) hideModal(); });
+
+            startGame();
+        });
+    </script>
+</body>
+</html>
